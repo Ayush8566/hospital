@@ -1,0 +1,8 @@
+{
+  "name": "multicare-hms",
+  "private": true,
+  "workspaces": [
+    "server",
+    "client"
+  ]
+}

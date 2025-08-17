@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { auth } from "../middleware/auth.js";
+import * as C from "../controllers/beds.controller.js";
+const r = Router();
+r.get("/wards", auth(), C.wards);
+r.post("/wards", auth(), C.createWard);
+r.get("/beds", auth(), C.beds);
+r.post("/beds", auth(), C.createBed);
+r.patch("/beds/:id/status", auth(), C.updateBedStatus);
+export default r;

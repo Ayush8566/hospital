@@ -1,0 +1,12 @@
+import { Router } from "express";
+import { auth } from "../middleware/auth.js";
+import * as C from "../controllers/pharmacy.controller.js";
+const r = Router();
+r.get("/meds", auth(), C.catalog);
+r.post("/meds", auth(), C.upsertMedication);
+r.get("/items", auth(), C.items);
+r.post("/items", auth(), C.upsertItem);
+r.post("/stock", auth(), C.moveStock);
+r.get("/prescriptions", auth(), C.listPrescriptions);
+r.post("/prescriptions", auth(), C.prescribe);
+export default r;

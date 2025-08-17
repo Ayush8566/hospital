@@ -1,0 +1,10 @@
+import { Router } from "express";
+import { auth } from "../middleware/auth.js";
+import { allow } from "../middleware/roles.js";
+import * as C from "../controllers/users.controller.js";
+const r = Router();
+r.get("/", auth(), allow("admin"), C.list);
+r.get("/:id", auth(), allow("admin"), C.get);
+r.put("/:id", auth(), allow("admin"), C.update);
+r.post("/change-password", auth(), C.changePassword);
+export default r;

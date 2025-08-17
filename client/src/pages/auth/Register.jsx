@@ -1,0 +1,142 @@
+import { useState } from "react";
+import { useNavigate, Link } from "react-router-dom";
+import { api } from "../../lib/api";
+
+export default function Register() {
+  const nav = useNavigate();
+  const [form, setForm] = useState({
+    name: "",
+    email: "",
+    password: "",
+    confirm: "",
+    role: "user",
+  });
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState("");
+
+  const submit = async (e) => {
+    e.preventDefault();
+    setMsg("");
+
+    if (!form.name.trim()) return setMsg("Name is required.");
+    if (!form.email.trim()) return setMsg("Email is required.");
+    if (form.password.length < 6)
+      return setMsg("Password must be at least 6 characters.");
+    if (form.password !== form.confirm)
+      return setMsg("Passwords do not match.");
+
+    try {
+      setBusy(true);
+      await api.post("/auth/register", {
+        name: form.name.trim(),
+        email: form.email.trim(),
+        password: form.password,
+        role: form.role,
+      });
+      setMsg("Account created. Redirecting to sign in...");
+      setTimeout(() => nav("/login"), 900);
+    } catch (err) {
+      setMsg(err?.response?.data?.message || "Registration failed.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="min-h-screen grid place-items-center bg-slate-50">
+      <form
+        onSubmit={submit}
+        className="bg-white p-6 rounded-lg shadow w-[380px] space-y-3"
+      >
+        <div className="text-2xl font-semibold text-center">Create account</div>
+
+        {msg && (
+          <div
+            className={`text-sm ${
+              msg.includes("created") ? "text-emerald-700" : "text-rose-600"
+            }`}
+          >
+            {msg}
+          </div>
+        )}
+
+        <div className="space-y-1">
+          <label className="text-sm text-slate-600">Full name</label>
+          <input
+            className="w-full border rounded p-2"
+            placeholder="Jane Doe"
+            value={form.name}
+            onChange={(e) => setForm({ ...form, name: e.target.value })}
+          />
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-sm text-slate-600">Email</label>
+          <input
+            type="email"
+            className="w-full border rounded p-2"
+            placeholder="jane@hospital.local"
+            value={form.email}
+            onChange={(e) => setForm({ ...form, email: e.target.value })}
+          />
+        </div>
+
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="space-y-1">
+            <label className="text-sm text-slate-600">Password</label>
+            <input
+              type="password"
+              className="w-full border rounded p-2"
+              placeholder="••••••••"
+              value={form.password}
+              onChange={(e) => setForm({ ...form, password: e.target.value })}
+            />
+          </div>
+          <div className="space-y-1">
+            <label className="text-sm text-slate-600">Confirm password</label>
+            <input
+              type="password"
+              className="w-full border rounded p-2"
+              placeholder="••••••••"
+              value={form.confirm}
+              onChange={(e) => setForm({ ...form, confirm: e.target.value })}
+            />
+          </div>
+        </div>
+
+        <div className="space-y-1">
+          <label className="text-sm text-slate-600">Role</label>
+          <select
+            className="w-full border rounded p-2"
+            value={form.role}
+            onChange={(e) => setForm({ ...form, role: e.target.value })}
+          >
+            <option value="user">User</option>
+            <option value="doctor">Doctor</option>
+            <option value="nurse">Nurse</option>
+            <option value="reception">Reception</option>
+            <option value="billing">Billing</option>
+            <option value="admin">Admin</option>
+          </select>
+          <div className="text-xs text-slate-500">
+            The backend enforces final permissions; this selection is a request.
+          </div>
+        </div>
+
+        <button
+          disabled={busy}
+          className="w-full bg-blue-600 text-white rounded p-2"
+        >
+          {busy ? "Creating..." : "Sign up"}
+        </button>
+
+        <div className="text-center text-sm text-slate-600">
+          Already have an account?{" "}
+          <Link to="/login" className="text-blue-600">
+            Sign in
+          </Link>
+        </div>
+      </form>
+    </div>
+  );
+}
