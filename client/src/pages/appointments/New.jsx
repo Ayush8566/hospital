@@ -18,13 +18,14 @@ export default function NewAppointment() {
   const [msg, setMsg] = useState("");
   const [patientSearch, setPatientSearch] = useState("");
 
-  // Doctors from read-only endpoint (auth required)
-  const { data: doctors = [], isLoading: loadingDocs } = useQuery({
+  // Doctors: normalize response to an array in all cases
+  const { data: doctorsData, isLoading: loadingDocs } = useQuery({
     queryKey: ["users", "doctors"],
     queryFn: async () => {
       try {
         const res = await api.get("/users/doctors");
-        return res.data || [];
+        // May be an array OR an object with items
+        return res.data ?? [];
       } catch {
         return [];
       }
@@ -33,7 +34,12 @@ export default function NewAppointment() {
     retry: false,
   });
 
-  // Patients list (searchable if backend supports q/limit)
+  // Use array directly if it's an array; otherwise use .items (paginated)
+  const doctors = Array.isArray(doctorsData)
+    ? doctorsData
+    : doctorsData?.items ?? [];
+
+  // Patients list (searchable)
   const {
     data: patients = [],
     isLoading: loadingPatients,
@@ -57,10 +63,17 @@ export default function NewAppointment() {
   });
 
   useEffect(() => {
-    // initial load
+    // initial patients load
     refetchPatients();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Optional: auto-select first doctor if none chosen and list present
+  useEffect(() => {
+    if (!form.doctor && doctors.length > 0) {
+      setForm((f) => ({ ...f, doctor: doctors[0]._id }));
+    }
+  }, [doctors, form.doctor]);
 
   const selectedPatientLabel = useMemo(() => {
     const p = patients.find((x) => x._id === form.patient);
