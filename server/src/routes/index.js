@@ -19,6 +19,10 @@ import notifications from "./notifications.routes.js";
 import reports from "./reports.routes.js";
 const r = Router();
 
+import dashboard from "./dashboard.routes.js";
+// ...
+r.use("/dashboard", dashboard);
+
 // Auth
 r.post("/auth/register", Auth.register);
 r.post("/auth/login", Auth.login);

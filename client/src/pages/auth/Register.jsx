@@ -1,3 +1,4 @@
+// client/src/pages/auth/Register.jsx
 import { useState } from "react";
 import { useNavigate, Link } from "react-router-dom";
 import { api } from "../../lib/api";
@@ -9,7 +10,7 @@ export default function Register() {
     email: "",
     password: "",
     confirm: "",
-    role: "user",
+    role: "user", // default to generic user
   });
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
@@ -31,7 +32,7 @@ export default function Register() {
         name: form.name.trim(),
         email: form.email.trim(),
         password: form.password,
-        role: form.role,
+        role: form.role, // "user" now accepted by backend
       });
       setMsg("Account created. Redirecting to sign in...");
       setTimeout(() => nav("/login"), 900);
@@ -112,10 +113,15 @@ export default function Register() {
             onChange={(e) => setForm({ ...form, role: e.target.value })}
           >
             <option value="user">User</option>
+            <option value="reception">Reception</option>
             <option value="doctor">Doctor</option>
             <option value="nurse">Nurse</option>
-            <option value="reception">Reception</option>
             <option value="billing">Billing</option>
+            <option value="pharmacy">Pharmacy</option>
+            <option value="lab">Lab</option>
+            <option value="radiology">Radiology</option>
+            <option value="ot">OT</option>
+            <option value="insurance">Insurance</option>
             <option value="admin">Admin</option>
           </select>
           <div className="text-xs text-slate-500">

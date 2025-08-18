@@ -1,0 +1,41 @@
+{
+  "users": [
+    {
+      "name": "Admin",
+      "email": "admin@hms.local",
+      "password": "Passw0rd!",
+      "role": "admin"
+    },
+    {
+      "name": "Dr. Smith",
+      "email": "dr@hms.local",
+      "password": "Passw0rd!",
+      "role": "doctor",
+      "department": "Cardiology"
+    },
+    {
+      "name": "Nurse Joy",
+      "email": "nurse@hms.local",
+      "password": "Passw0rd!",
+      "role": "nurse"
+    },
+    {
+      "name": "Reception",
+      "email": "reception@hms.local",
+      "password": "Passw0rd!",
+      "role": "reception"
+    },
+    {
+      "name": "Billing",
+      "email": "billing@hms.local",
+      "password": "Passw0rd!",
+      "role": "billing"
+    },
+    {
+      "name": "Generic User",
+      "email": "user@hms.local",
+      "password": "Passw0rd!",
+      "role": "user"
+    }
+  ]
+}

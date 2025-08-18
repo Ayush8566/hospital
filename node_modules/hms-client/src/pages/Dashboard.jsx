@@ -14,18 +14,45 @@ function Stat({ label, value, sub }) {
 }
 
 export default function Dashboard() {
-  // Public-safe count: shows 0 if unauthenticated or API fails
-  const { data: patients = 0 } = useQuery({
-    queryKey: ["patients:count:public"],
+  const {
+    data: summary = {
+      totalPatients: 0,
+      todaysAppointments: 0,
+      availableBeds: 0,
+      monthlyRevenue: 0,
+    },
+  } = useQuery({
+    queryKey: ["dashboard:summary"],
     queryFn: async () => {
       try {
-        const res = await api.get("/patients", { params: { limit: 1 } });
-        return Number(res?.data?.count ?? 0);
+        const res = await api.get("/dashboard/summary");
+        return res.data || {};
       } catch {
-        return 0;
+        return {
+          totalPatients: 0,
+          todaysAppointments: 0,
+          availableBeds: 0,
+          monthlyRevenue: 0,
+        };
       }
     },
-    staleTime: 10_000,
+    staleTime: 30_000,
+    retry: false,
+  });
+
+  const { data: recent = [] } = useQuery({
+    queryKey: ["dashboard:recent-patients"],
+    queryFn: async () => {
+      try {
+        const res = await api.get("/dashboard/recent-patients", {
+          params: { limit: 10 },
+        });
+        return Array.isArray(res.data) ? res.data : [];
+      } catch {
+        return [];
+      }
+    },
+    staleTime: 30_000,
     retry: false,
   });
 
@@ -41,14 +68,24 @@ export default function Dashboard() {
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Stat
               label="Total Patients"
-              value={patients}
+              value={summary.totalPatients}
               sub="+12% from last month"
             />
-            <Stat label="Today's Appointments" value="42" sub="6 pending" />
-            <Stat label="Available Beds" value="127" sub="85% occupancy" />
+            <Stat
+              label="Today's Appointments"
+              value={summary.todaysAppointments}
+              sub="live"
+            />
+            <Stat
+              label="Available Beds"
+              value={summary.availableBeds}
+              sub="live"
+            />
             <Stat
               label="Monthly Revenue"
-              value="$485,200"
+              value={`₹${Number(summary.monthlyRevenue || 0).toLocaleString(
+                "en-IN"
+              )}`}
               sub="+8.2% from last month"
             />
           </div>
@@ -57,16 +94,39 @@ export default function Dashboard() {
             <div className="bg-white rounded-lg shadow">
               <div className="p-4 font-semibold">Recent Patients</div>
               <div className="divide-y">
-                <div className="p-4">John Smith - Cardiology - 2h ago</div>
-                <div className="p-4">Sarah Johnson - Emergency - 45m ago</div>
+                {recent.length === 0 ? (
+                  <div className="p-4 text-slate-500">No recent patients.</div>
+                ) : (
+                  recent.map((p) => (
+                    <div key={p._id} className="p-4">
+                      <span>
+                        {p.firstName || ""} {p.lastName || ""}
+                      </span>
+                      {p.mrn ? (
+                        <span className="text-slate-500"> • MRN {p.mrn}</span>
+                      ) : null}
+                      <span className="text-slate-500">
+                        {" "}
+                        •{" "}
+                        {p.createdAt
+                          ? new Date(p.createdAt).toLocaleString()
+                          : ""}
+                      </span>
+                    </div>
+                  ))
+                )}
               </div>
             </div>
 
             <div className="bg-white rounded-lg shadow">
               <div className="p-4 font-semibold">Today's Appointments</div>
               <div className="divide-y">
-                <div className="p-4">Anna Wilson - 09:00</div>
-                <div className="p-4">Robert Lee - 10:30</div>
+                <div className="p-4">
+                  Live count: {summary.todaysAppointments}
+                </div>
+                <div className="p-4 text-slate-500">
+                  Connect appointment list if required.
+                </div>
               </div>
             </div>
           </div>

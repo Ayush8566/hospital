@@ -1,0 +1,15 @@
+{
+  "roles": [
+    "admin",
+    "doctor",
+    "nurse",
+    "reception",
+    "billing",
+    "pharmacy",
+    "lab",
+    "radiology",
+    "insurance",
+    "ot",
+    "user"
+  ]
+}

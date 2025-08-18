@@ -1,0 +1,10 @@
+{
+  "wards": [
+    {
+      "name": "General Ward",
+      "type": "general",
+      "floor": 2,
+      "beds": 500
+    }
+  ]
+}
