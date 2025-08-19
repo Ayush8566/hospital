@@ -1,4 +1,3 @@
-// client/src/pages/appointments/New.jsx
 import { useEffect, useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Sidebar from "../../components/layout/Sidebar";
@@ -18,28 +17,24 @@ export default function NewAppointment() {
   const [msg, setMsg] = useState("");
   const [patientSearch, setPatientSearch] = useState("");
 
-  // Doctors: normalize response to an array in all cases
   const { data: doctorsData, isLoading: loadingDocs } = useQuery({
     queryKey: ["users", "doctors"],
     queryFn: async () => {
       try {
         const res = await api.get("/users/doctors");
-        // May be an array OR an object with items
         return res.data ?? [];
       } catch {
         return [];
       }
     },
-    staleTime: 30_000,
+    staleTime: 30000,
     retry: false,
   });
 
-  // Use array directly if it's an array; otherwise use .items (paginated)
   const doctors = Array.isArray(doctorsData)
     ? doctorsData
     : doctorsData?.items ?? [];
 
-  // Patients list (searchable)
   const {
     data: patients = [],
     isLoading: loadingPatients,
@@ -57,18 +52,15 @@ export default function NewAppointment() {
         return [];
       }
     },
-    enabled: false, // call manually on search
-    staleTime: 30_000,
+    enabled: false,
+    staleTime: 30000,
     retry: false,
   });
 
   useEffect(() => {
-    // initial patients load
     refetchPatients();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // Optional: auto-select first doctor if none chosen and list present
   useEffect(() => {
     if (!form.doctor && doctors.length > 0) {
       setForm((f) => ({ ...f, doctor: doctors[0]._id }));
@@ -120,16 +112,21 @@ export default function NewAppointment() {
   };
 
   return (
-    <div className="md:flex">
+    <div className="md:flex min-h-screen bg-gradient-to-br from-blue-50 to-blue-200">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <form onSubmit={submit} className="p-4 max-w-xl space-y-3">
-          <div className="text-xl font-semibold">Schedule Appointment</div>
+        <form
+          onSubmit={submit}
+          className="p-6 max-w-xl mx-auto bg-white/90 backdrop-blur rounded-xl shadow-xl space-y-5"
+        >
+          <div className="text-3xl font-bold text-blue-700 text-center">
+            Schedule Appointment
+          </div>
 
           {msg && (
             <div
-              className={`text-sm ${
+              className={`text-sm text-center ${
                 msg.includes("created") ? "text-emerald-700" : "text-rose-600"
               }`}
             >
@@ -137,12 +134,14 @@ export default function NewAppointment() {
             </div>
           )}
 
-          {/* Patient picker */}
+          {/* Patient Picker */}
           <div className="space-y-2">
-            <label className="text-sm text-slate-600">Patient</label>
+            <label className="text-sm text-slate-600 font-medium">
+              Patient
+            </label>
             <div className="flex gap-2">
               <input
-                className="border p-2 rounded flex-1"
+                className="border border-blue-300 rounded-lg p-3 flex-1 focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
                 placeholder="Search by name or MRN"
                 value={patientSearch}
                 onChange={(e) => setPatientSearch(e.target.value)}
@@ -156,15 +155,15 @@ export default function NewAppointment() {
               <button
                 type="button"
                 onClick={() => refetchPatients()}
-                className="px-3 py-2 border rounded"
                 disabled={loadingPatients}
+                className="px-4 py-2 border border-blue-400 rounded-lg text-blue-700 font-medium hover:bg-blue-50 transition"
               >
                 {loadingPatients ? "Searching..." : "Search"}
               </button>
             </div>
 
             <select
-              className="border p-2 w-full rounded"
+              className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
               value={form.patient}
               onChange={(e) => setForm({ ...form, patient: e.target.value })}
             >
@@ -182,17 +181,17 @@ export default function NewAppointment() {
             </select>
 
             {form.patient && (
-              <div className="text-xs text-slate-500">
+              <div className="text-xs text-slate-500 mt-1">
                 Selected: {selectedPatientLabel}
               </div>
             )}
           </div>
 
-          {/* Doctor dropdown */}
+          {/* Doctor Selector */}
           <div className="space-y-1">
-            <label className="text-sm text-slate-600">Doctor</label>
+            <label className="text-sm text-slate-600 font-medium">Doctor</label>
             <select
-              className="border p-2 w-full rounded"
+              className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
               value={form.doctor}
               onChange={(e) => setForm({ ...form, doctor: e.target.value })}
               disabled={loadingDocs}
@@ -208,37 +207,94 @@ export default function NewAppointment() {
             </select>
           </div>
 
-          {/* Department (optional) */}
-          <input
-            className="border p-2 w-full rounded"
-            placeholder="Department (optional)"
-            value={form.department}
-            onChange={(e) => setForm({ ...form, department: e.target.value })}
-          />
+          {/* Department Selector with full hospital departments */}
+          <div className="space-y-1">
+            <label className="text-sm text-slate-600 font-medium">
+              Department
+            </label>
+            <select
+              className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
+              value={form.department}
+              onChange={(e) => setForm({ ...form, department: e.target.value })}
+            >
+              <option value="">Select Department</option>
+              <option value="general-medicine">General Medicine</option>
+              <option value="cardiology">Cardiology</option>
+              <option value="neurology">Neurology</option>
+              <option value="orthopedics">Orthopedics</option>
+              <option value="pediatrics">Pediatrics</option>
+              <option value="obstetrics-gynecology">
+                Obstetrics & Gynecology
+              </option>
+              <option value="dermatology">Dermatology</option>
+              <option value="psychiatry">Psychiatry</option>
+              <option value="radiology">Radiology</option>
+              <option value="emergency-medicine">Emergency Medicine</option>
+              <option value="anesthesiology">Anesthesiology</option>
+              <option value="general-surgery">Surgery (General Surgery)</option>
+              <option value="urology">Urology</option>
+              <option value="nephrology">Nephrology</option>
+              <option value="gastroenterology">Gastroenterology</option>
+              <option value="pulmonology">Pulmonology</option>
+              <option value="endocrinology">Endocrinology</option>
+              <option value="rheumatology">Rheumatology</option>
+              <option value="oncology">Oncology</option>
+              <option value="hematology">Hematology</option>
+              <option value="ophthalmology">Ophthalmology</option>
+              <option value="ent">Otorhinolaryngology (ENT)</option>
+              <option value="dentistry">Dentistry/Oral Surgery</option>
+              <option value="pathology">Pathology</option>
+              <option value="physical-therapy">
+                Physical Therapy / Rehabilitation
+              </option>
+              <option value="icu">Intensive Care Unit (ICU)</option>
+              <option value="neonatology">Neonatology</option>
+              <option value="nuclear-medicine">Nuclear Medicine</option>
+              <option value="plastic-surgery">Plastic Surgery</option>
+              <option value="bariatric-surgery">Bariatric Surgery</option>
+              <option value="sleep-medicine">Sleep Medicine</option>
+              <option value="allergy-immunology">Allergy & Immunology</option>
+              <option value="emergency-room">Emergency Room (ER)/Trauma</option>
+              <option value="infectious-disease">Infectious Disease</option>
+              <option value="occupational-therapy">Occupational Therapy</option>
+              <option value="pain-management">Pain Management</option>
+              <option value="pharmacy">Pharmacy</option>
+              <option value="laboratory">Laboratory</option>
+              <option value="cardiac-surgery">Cardiac Surgery</option>
+              <option value="dialysis">Dialysis</option>
+              <option value="vascular-surgery">Vascular Surgery</option>
+              <option value="nutrition-dietetics">
+                Nutrition and Dietetics
+              </option>
+              <option value="speech-therapy">Speech Therapy</option>
+            </select>
+          </div>
 
           {/* Reason */}
           <input
-            className="border p-2 w-full rounded"
+            className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
             placeholder="Reason"
             value={form.reason}
             onChange={(e) => setForm({ ...form, reason: e.target.value })}
           />
 
-          {/* Start / End */}
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          {/* Start and End DateTime */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="space-y-1">
-              <label className="text-sm text-slate-600">Start</label>
+              <label className="text-sm text-slate-600 font-medium">
+                Start
+              </label>
               <input
-                className="border p-2 w-full rounded"
+                className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
                 type="datetime-local"
                 value={form.start}
                 onChange={(e) => setForm({ ...form, start: e.target.value })}
               />
             </div>
             <div className="space-y-1">
-              <label className="text-sm text-slate-600">End</label>
+              <label className="text-sm text-slate-600 font-medium">End</label>
               <input
-                className="border p-2 w-full rounded"
+                className="border border-blue-300 rounded-lg p-3 w-full focus:outline-none focus:ring-2 focus:ring-blue-400 text-base"
                 type="datetime-local"
                 value={form.end}
                 onChange={(e) => setForm({ ...form, end: e.target.value })}
@@ -248,7 +304,7 @@ export default function NewAppointment() {
 
           <button
             disabled={busy}
-            className="px-3 py-2 bg-blue-600 text-white rounded"
+            className="w-full bg-blue-600 hover:bg-blue-700 text-white rounded-lg py-3 font-semibold shadow-lg transition"
           >
             {busy ? "Saving..." : "Create"}
           </button>

@@ -15,45 +15,60 @@ export default function PatientsList() {
   });
 
   return (
-    <div className="md:flex">
+    <div className="md:flex min-h-screen bg-gradient-to-br from-blue-50 to-blue-200">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <div className="p-4">
-          <div className="flex items-center gap-2 mb-4">
+        <div className="p-6 max-w-4xl mx-auto">
+          <div className="flex flex-col md:flex-row items-center gap-4 mb-8">
             <input
               value={q}
               onChange={(e) => setQ(e.target.value)}
               placeholder="Search patients..."
-              className="border rounded p-2 flex-1"
+              className="border border-blue-300 rounded-lg p-3 flex-grow focus:outline-none focus:ring-2 focus:ring-blue-500 text-base"
             />
             <Link
               to="/patients/new"
-              className="px-3 py-2 bg-blue-600 text-white rounded"
+              className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold shadow transition"
             >
               New Patient
             </Link>
           </div>
 
-          <div className="bg-white rounded shadow divide-y">
-            {isLoading && <div className="p-4 text-slate-500">Loading...</div>}
-            {error && (
-              <div className="p-4 text-rose-600">Failed to load patients.</div>
-            )}
+          {isLoading && (
+            <div className="text-center text-gray-500 py-8">
+              Loading patients...
+            </div>
+          )}
+
+          {error && (
+            <div className="text-center text-red-600 py-8">
+              Error loading patients.
+            </div>
+          )}
+
+          <div className="grid gap-4">
             {(data?.items || []).map((p) => (
               <Link
                 key={p._id}
                 to={`/patients/${p._id}`}
-                className="p-3 flex justify-between hover:bg-slate-50"
+                className="block bg-white rounded-xl shadow-md p-4 hover:shadow-lg transition relative border border-transparent hover:border-blue-300"
               >
-                <span>
-                  {p.firstName} {p.lastName} - MRN {p.mrn}
-                </span>
-                <span className="text-slate-500">{p.phone || ""}</span>
+                <div className="flex justify-between items-center">
+                  <h3 className="text-lg font-semibold text-blue-900">
+                    {p.firstName} {p.lastName}
+                  </h3>
+                  <span className="text-sm text-gray-500">MRN {p.mrn}</span>
+                </div>
+                <p className="mt-1 text-sm text-gray-600">
+                  Phone: {p.phone || "-"}
+                </p>
               </Link>
             ))}
             {data?.items?.length === 0 && !isLoading && !error && (
-              <div className="p-4 text-slate-500">No patients found.</div>
+              <div className="text-center text-gray-500 py-8">
+                No patients found.
+              </div>
             )}
           </div>
         </div>

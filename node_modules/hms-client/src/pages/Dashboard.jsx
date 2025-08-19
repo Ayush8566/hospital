@@ -13,7 +13,7 @@ function Stat({ label, value, sub }) {
   );
 }
 
-export default function Dashboard() {
+export default function Home() {
   const {
     data: summary = {
       totalPatients: 0,
@@ -59,12 +59,32 @@ export default function Dashboard() {
   const authed = !!localStorage.getItem("token");
 
   return (
-    <div className="md:flex">
+    <div className="md:flex min-h-screen bg-gradient-to-br from-blue-50 to-blue-200">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
+        <div className="p-4 space-y-8 max-w-6xl mx-auto">
+          {/* About Us Section */}
+          <section className="bg-white/90 rounded-xl shadow p-8 mb-8 text-center">
+            <img
+              src="/logo.jpg"
+              alt="Essence Care Logo"
+              className="h-16 mx-auto mb-4"
+            />
+            <h1 className="text-4xl font-bold text-blue-700 mb-3">
+              Welcome to Essence Care Hospital Management System
+            </h1>
+            <p className="text-lg text-slate-700 mb-2">
+              Our mission is to deliver advanced healthcare solutions with
+              innovation and compassion.
+              <br />
+              Essence Care empowers hospitals and clinics to manage everything
+              from appointments to billing with robust, secure technology — for
+              every patient, every provider, every day.
+            </p>
+          </section>
 
-        <div className="p-4 space-y-6">
+          {/* Stats as previous dashboard */}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <Stat
               label="Total Patients"
@@ -90,7 +110,9 @@ export default function Dashboard() {
             />
           </div>
 
+          {/* Previous dashboard widgets */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            {/* Recent Patients */}
             <div className="bg-white rounded-lg shadow">
               <div className="p-4 font-semibold">Recent Patients</div>
               <div className="divide-y">
@@ -117,7 +139,7 @@ export default function Dashboard() {
                 )}
               </div>
             </div>
-
+            {/* Today's Appointments */}
             <div className="bg-white rounded-lg shadow">
               <div className="p-4 font-semibold">Today's Appointments</div>
               <div className="divide-y">
@@ -131,28 +153,53 @@ export default function Dashboard() {
             </div>
           </div>
 
-          {!authed && (
-            <div className="bg-white rounded-lg shadow p-4">
-              <div className="text-sm text-slate-700">
-                For full functionality (patients, appointments, billing), please
-                sign in or create an account.
-              </div>
-              <div className="mt-3 flex items-center gap-2">
+          {/* Contact Us Section */}
+          <section className="bg-white rounded-lg shadow p-6 mt-10">
+            <h2 className="text-2xl font-bold text-blue-700 mb-2">
+              Contact Us
+            </h2>
+            <div className="text-slate-700 mb-4">
+              <p>
+                <span className="font-semibold">Address:</span> 123 Healthway
+                Ave, Main City, Country 12345
+              </p>
+              <p>
+                <span className="font-semibold">Phone:</span> +91 8888 888 888
+              </p>
+              <p>
+                <span className="font-semibold">Email:</span>{" "}
                 <a
-                  href="/login"
-                  className="px-3 py-2 rounded-md border border-slate-200 text-slate-700 hover:bg-slate-50"
+                  href="mailto:info@essencecare.com"
+                  className="text-blue-700 hover:underline"
                 >
-                  Login
+                  info@essencecare.com
                 </a>
+              </p>
+              <p>
+                <span className="font-semibold">Support:</span>{" "}
                 <a
-                  href="/register"
-                  className="px-3 py-2 rounded-md bg-blue-600 text-white hover:bg-blue-700"
+                  href="mailto:support@essencecare.com"
+                  className="text-blue-700 hover:underline"
                 >
-                  Sign up
+                  support@essencecare.com
                 </a>
-              </div>
+              </p>
             </div>
-          )}
+            <div>
+              <a
+                href="/login"
+                className="inline-block px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 mr-2"
+              >
+                Login
+              </a>
+              <a
+                href="/register"
+                className="inline-block px-4 py-2 border border-blue-600 text-blue-700 rounded hover:bg-blue-50"
+              >
+                Signup
+              </a>
+            </div>
+          </section>
         </div>
       </main>
     </div>

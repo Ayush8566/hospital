@@ -4,18 +4,31 @@ import Sidebar from "../../components/layout/Sidebar";
 import Topbar from "../../components/layout/Topbar";
 import { api } from "../../lib/api";
 
-function QueueRow({ appt, onMove, onAction }) {
+function QueueRow({ appt, onMove, onAction, onNameChange }) {
   return (
-    <div className="p-3 flex items-center justify-between hover:bg-slate-50">
-      <div className="flex items-center gap-3">
+    <div className="p-3 flex items-center justify-between hover:bg-slate-50 rounded-md transition">
+      <div className="flex items-center gap-3 min-w-[250px]">
         <div className="w-10 text-center font-semibold">
           {appt.queueNumber ?? "-"}
         </div>
-        <div>
-          <div className="font-medium">
-            {appt.patient?.firstName} {appt.patient?.lastName}
-          </div>
-          <div className="text-slate-500 text-sm">
+        <div className="flex flex-col min-w-0">
+          {/* Editable name if status completed */}
+          {appt.status === "completed" ? (
+            <input
+              type="text"
+              value={`${appt.patient?.firstName || ""} ${
+                appt.patient?.lastName || ""
+              }`.trim()}
+              onChange={(e) => onNameChange(appt._id, e.target.value)}
+              className="border rounded px-2 py-1 text-blue-900 font-semibold focus:outline-none focus:ring-2 focus:ring-blue-400"
+              spellCheck={false}
+            />
+          ) : (
+            <div className="font-medium truncate">
+              {appt.patient?.firstName} {appt.patient?.lastName}
+            </div>
+          )}
+          <div className="text-slate-500 text-sm truncate">
             {appt.department || "-"} •{" "}
             {appt.start
               ? new Date(appt.start).toLocaleTimeString([], {
@@ -26,7 +39,7 @@ function QueueRow({ appt, onMove, onAction }) {
           </div>
           <div className="text-xs mt-1">
             <span
-              className={`px-2 py-0.5 rounded ${
+              className={`px-2 py-0.5 rounded select-none ${
                 appt.status === "checkedin"
                   ? "bg-emerald-100 text-emerald-700"
                   : appt.status === "scheduled"
@@ -41,29 +54,26 @@ function QueueRow({ appt, onMove, onAction }) {
           </div>
         </div>
       </div>
-
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 min-w-[180px] justify-end">
         <button
           onClick={() => onMove(appt._id, "up")}
-          className="px-2 py-1 text-xs border rounded"
+          className="px-3 py-1 text-xs border rounded hover:bg-slate-100 transition"
           title="Move up"
         >
           ↑
         </button>
         <button
           onClick={() => onMove(appt._id, "down")}
-          className="px-2 py-1 text-xs border rounded"
+          className="px-3 py-1 text-xs border rounded hover:bg-slate-100 transition"
           title="Move down"
         >
           ↓
         </button>
-
         <div className="w-px h-6 bg-slate-200 mx-2" />
-
         {appt.status !== "checkedin" && appt.status !== "completed" && (
           <button
             onClick={() => onAction(appt._id, "checkedin")}
-            className="px-2 py-1 text-xs bg-emerald-600 text-white rounded"
+            className="px-3 py-1 text-xs bg-emerald-600 text-white rounded hover:bg-emerald-700 transition"
           >
             Check-in
           </button>
@@ -71,7 +81,7 @@ function QueueRow({ appt, onMove, onAction }) {
         {appt.status !== "completed" && (
           <button
             onClick={() => onAction(appt._id, "completed")}
-            className="px-2 py-1 text-xs bg-slate-800 text-white rounded"
+            className="px-3 py-1 text-xs bg-slate-800 text-white rounded hover:bg-slate-900 transition"
           >
             Complete
           </button>
@@ -79,7 +89,7 @@ function QueueRow({ appt, onMove, onAction }) {
         {appt.status !== "cancelled" && (
           <button
             onClick={() => onAction(appt._id, "cancelled")}
-            className="px-2 py-1 text-xs bg-rose-600 text-white rounded"
+            className="px-3 py-1 text-xs bg-rose-600 text-white rounded hover:bg-rose-700 transition"
           >
             Cancel
           </button>
@@ -93,6 +103,7 @@ export default function Queue() {
   const qc = useQueryClient();
   const [statusFilter, setStatusFilter] = useState("active"); // active => scheduled + checkedin
   const [localOrder, setLocalOrder] = useState({}); // { apptId: queueNumber }
+  const [nameEdits, setNameEdits] = useState({}); // { apptId: newName }
 
   // Build date range for “today”
   const todayRange = useMemo(() => {
@@ -126,15 +137,28 @@ export default function Queue() {
     onSuccess: () => qc.invalidateQueries({ queryKey: ["appts:queue"] }),
   });
 
+  // Mutation to update patient name on completed appointment
+  const nameMut = useMutation({
+    mutationFn: ({ id, fullName }) =>
+      api.patch(`/appointments/${id}/patient-name`, { fullName }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: ["appts:queue"] });
+      setNameEdits((prev) => {
+        const copy = { ...prev };
+        delete copy[id];
+        return copy;
+      });
+    },
+    onError: () => alert("Failed to update patient name."),
+  });
+
   const onAction = (id, status) => statusMut.mutate({ id, status });
 
-  // Local re-ordering (does not persist queueNumber to backend; feel free to add an endpoint later)
   const onMove = (id, dir) => {
-    // Compute current order array
     const items = (data || [])
       .map((a) => ({
         ...a,
-        q: localOrder[a._id] ?? a.queueNumber ?? 9999, // default large to push unknowns to end
+        q: localOrder[a._id] ?? a.queueNumber ?? 9999,
       }))
       .sort((a, b) => (a.q ?? 9999) - (b.q ?? 9999));
 
@@ -155,7 +179,19 @@ export default function Queue() {
     setLocalOrder(newOrder);
   };
 
-  // Apply filters + local order
+  // Handle patient name change input
+  const onNameChange = (id, value) => {
+    setNameEdits((prev) => ({ ...prev, [id]: value }));
+  };
+
+  // Submit updated patient name when user leaves input (blur) or presses Enter
+  const onNameSubmit = (id) => {
+    const newName = nameEdits[id];
+    if (newName && newName.trim()) {
+      nameMut.mutate({ id, fullName: newName.trim() });
+    }
+  };
+
   const visible = useMemo(() => {
     let items = (data || []).slice();
 
@@ -171,7 +207,6 @@ export default function Queue() {
       items = items.filter((a) => a.status === "cancelled");
     }
 
-    // Apply local order by queue
     items = items
       .map((a) => ({
         ...a,
@@ -187,9 +222,9 @@ export default function Queue() {
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <div className="p-4 space-y-3">
+        <div className="p-4 space-y-3 max-w-4xl mx-auto">
           <div className="bg-white rounded shadow p-3 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div className="font-semibold">Queue Management</div>
+            <div className="font-semibold text-lg">Queue Management</div>
             <div className="flex items-center gap-2">
               <label className="text-sm text-slate-600">Filter:</label>
               <select
@@ -212,8 +247,7 @@ export default function Queue() {
               </button>
             </div>
           </div>
-
-          <div className="bg-white rounded shadow divide-y">
+          <div className="bg-white rounded shadow divide-y max-h-[60vh] overflow-auto">
             {isLoading && <div className="p-4 text-slate-500">Loading...</div>}
             {error && (
               <div className="p-4 text-rose-600">Failed to load queue.</div>
@@ -221,9 +255,24 @@ export default function Queue() {
             {visible.map((appt) => (
               <QueueRow
                 key={appt._id}
-                appt={appt}
+                appt={{
+                  ...appt,
+                  patient: {
+                    ...appt.patient,
+                    firstName:
+                      nameEdits[appt._id] !== undefined
+                        ? nameEdits[appt._id].split(" ").slice(0, 1).join(" ")
+                        : appt.patient?.firstName,
+                    lastName:
+                      nameEdits[appt._id] !== undefined
+                        ? nameEdits[appt._id].split(" ").slice(1).join(" ")
+                        : appt.patient?.lastName,
+                  },
+                }}
                 onMove={onMove}
                 onAction={onAction}
+                onNameChange={onNameChange}
+                onNameSubmit={() => onNameSubmit(appt._id)}
               />
             ))}
             {visible.length === 0 && !isLoading && !error && (

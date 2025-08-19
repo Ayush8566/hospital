@@ -1,5 +1,5 @@
 // client/src/pages/radiology/Orders.jsx
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../components/layout/Sidebar";
 import Topbar from "../../components/layout/Topbar";
@@ -7,67 +7,103 @@ import { api } from "../../lib/api";
 
 export default function RadiologyOrders() {
   const qc = useQueryClient();
-  const [encounterId, setEncounterId] = useState("");
+
+  // Form state
+  const [encounter, setEncounter] = useState(""); // Patient ID or MRN
   const [doctorId, setDoctorId] = useState("");
   const [studyId, setStudyId] = useState("");
   const [scheduledAt, setScheduledAt] = useState("");
   const [msg, setMsg] = useState("");
 
-  // Doctor picker
+  // Doctor search
   const [docQuery, setDocQuery] = useState("");
   const [docPage, setDocPage] = useState(1);
 
-  const { data: studies = [] } = useQuery({
+  // Studies catalog
+  const {
+    data: studiesRaw,
+    isFetching: studiesLoading,
+    refetch: refetchStudies,
+  } = useQuery({
     queryKey: ["rad:studies"],
     queryFn: async () => {
-      try {
-        const res = await api.get("/radiology/studies");
-        return res.data || [];
-      } catch {
-        return [];
-      }
+      const res = await api.get("/radiology/studies");
+      const d = res.data;
+      if (Array.isArray(d)) return d;
+      if (d?.items && Array.isArray(d.items)) return d.items;
+      return d || [];
     },
     staleTime: 60_000,
     retry: false,
   });
+  const studies = useMemo(
+    () => (Array.isArray(studiesRaw) ? studiesRaw : []),
+    [studiesRaw]
+  );
 
+  // Orders list (filtered by patient/MRN optionally)
   const {
     data: orders = [],
-    isFetching,
-    refetch,
+    isFetching: ordersLoading,
+    refetch: refetchOrders,
   } = useQuery({
-    queryKey: ["rad:orders", encounterId],
+    queryKey: ["rad:orders", encounter],
     queryFn: async () => {
-      try {
-        const params = encounterId ? { encounter: encounterId } : {};
-        const res = await api.get("/radiology/orders", { params });
-        return Array.isArray(res.data) ? res.data : res.data?.items || [];
-      } catch {
-        return [];
-      }
+      const params = encounter ? { encounter } : {};
+      const res = await api.get("/radiology/orders", { params });
+      const d = res.data;
+      if (Array.isArray(d)) return d;
+      if (d?.items && Array.isArray(d.items)) return d.items;
+      return d || [];
     },
     staleTime: 10_000,
     retry: false,
   });
 
-  // Doctors dropdown
-  const { data: doctorsData = { items: [] }, isLoading: doctorsLoading } =
-    useQuery({
-      queryKey: ["users:doctors", docQuery, docPage],
-      queryFn: async () => {
-        const res = await api.get("/users/doctors", {
-          params: { q: docQuery, limit: 50, page: docPage },
-        });
-        return res.data || { items: [] };
-      },
-      staleTime: 60_000,
-      retry: false,
-    });
-  const doctors = doctorsData.items || [];
+  // Doctors dropdown (normalize to array)
+  const { data: doctorsRaw, isLoading: doctorsLoading } = useQuery({
+    queryKey: ["users:doctors", docQuery, docPage],
+    queryFn: async () => {
+      const res = await api.get("/users/doctors", {
+        params: { q: docQuery, limit: 50, page: docPage },
+      });
+      return res.data ?? [];
+    },
+    staleTime: 60_000,
+    retry: false,
+  });
+  const doctors = useMemo(() => {
+    if (Array.isArray(doctorsRaw)) return doctorsRaw;
+    if (doctorsRaw?.items && Array.isArray(doctorsRaw.items))
+      return doctorsRaw.items;
+    return [];
+  }, [doctorsRaw]);
 
   useEffect(() => {
     if (!doctorId && doctors.length > 0) setDoctorId(doctors[0]._id);
   }, [doctors, doctorId]);
+
+  // Seed studies if empty (helper)
+  const seedStudies = useMutation({
+    mutationFn: async () => {
+      const seeds = [
+        { name: "Chest X-Ray", code: "CXR", price: 400 },
+        { name: "Abdominal Ultrasound", code: "USG-ABD", price: 1200 },
+        { name: "MRI Brain", code: "MRI-BRAIN", price: 8000 },
+        { name: "CT Abdomen", code: "CT-ABD", price: 5500 },
+      ];
+      for (const s of seeds) {
+        try {
+          await api.post("/radiology/studies", s);
+        } catch {}
+      }
+    },
+    onSuccess: async () => {
+      await refetchStudies();
+      setMsg("Seeded radiology studies");
+    },
+    onError: (e) => setMsg(e?.response?.data?.message || "Seed failed"),
+  });
 
   const createMut = useMutation({
     mutationFn: async (payload) => api.post("/radiology/orders", payload),
@@ -86,15 +122,32 @@ export default function RadiologyOrders() {
     return () => clearTimeout(t);
   }, [msg]);
 
-  const canCreate = encounterId && doctorId && studyId;
+  const canCreate = Boolean(encounter && doctorId && studyId);
+
+  const submit = () => {
+    setMsg("");
+    if (!canCreate) {
+      setMsg("Enter Patient (ID/MRN), select Doctor and Study");
+      return;
+    }
+    createMut.mutate({
+      encounter, // ID or MRN; backend resolves to patientId
+      orderedBy: doctorId,
+      studies: [studyId], // backend wraps to [{study}]
+      scheduledAt: scheduledAt || undefined,
+    });
+  };
+
+  const debugInfo = `Studies: ${studies.length} • Doctors: ${doctors.length}`;
 
   return (
     <div className="md:flex">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <div className="p-4 space-y-4 max-w-5xl">
+        <div className="p-4 space-y-4 max-w-6xl">
           <div className="text-xl font-semibold">Radiology Orders</div>
+          <div className="text-xs text-slate-500">{debugInfo}</div>
           {msg && (
             <div
               className={`text-sm ${
@@ -107,15 +160,14 @@ export default function RadiologyOrders() {
 
           <div className="bg-white rounded shadow p-4 space-y-3">
             <div className="font-semibold">Create Order</div>
-            <div className="grid md:grid-cols-5 gap-3">
+            <div className="grid md:grid-cols-7 gap-3">
               <input
                 className="border rounded p-2"
-                placeholder="Encounter ID"
-                value={encounterId}
-                onChange={(e) => setEncounterId(e.target.value)}
+                placeholder="Patient (ID or MRN, e.g., 'MRN P765867')"
+                value={encounter}
+                onChange={(e) => setEncounter(e.target.value)}
               />
 
-              {/* doctor search + select */}
               <input
                 className="border rounded p-2"
                 placeholder="Search doctor"
@@ -125,6 +177,7 @@ export default function RadiologyOrders() {
                   setDocPage(1);
                 }}
               />
+
               <select
                 className="border rounded p-2"
                 value={doctorId}
@@ -146,8 +199,11 @@ export default function RadiologyOrders() {
                 className="border rounded p-2"
                 value={studyId}
                 onChange={(e) => setStudyId(e.target.value)}
+                disabled={studiesLoading}
               >
-                <option value="">Select Study</option>
+                <option value="">
+                  {studiesLoading ? "Loading..." : "Select Study"}
+                </option>
                 {studies.map((s) => (
                   <option key={s._id} value={s._id}>
                     {s.name} • {s.code}
@@ -164,18 +220,22 @@ export default function RadiologyOrders() {
 
               <button
                 className="px-3 py-2 border rounded disabled:opacity-50"
-                disabled={!canCreate}
-                onClick={() =>
-                  createMut.mutate({
-                    encounter: encounterId,
-                    orderedBy: doctorId,
-                    studies: [studyId],
-                    scheduledAt: scheduledAt || undefined,
-                  })
-                }
+                disabled={!canCreate || createMut.isLoading}
+                onClick={submit}
               >
-                Create
+                {createMut.isLoading ? "Creating..." : "Create"}
               </button>
+
+              {Array.isArray(studies) && studies.length === 0 && (
+                <button
+                  type="button"
+                  className="px-3 py-2 border rounded"
+                  onClick={() => seedStudies.mutate()}
+                  disabled={seedStudies.isLoading}
+                >
+                  {seedStudies.isLoading ? "Seeding..." : "Seed Studies"}
+                </button>
+              )}
             </div>
           </div>
 
@@ -183,11 +243,11 @@ export default function RadiologyOrders() {
             <div className="p-4 flex items-center justify-between">
               <div className="font-semibold">Recent Orders</div>
               <button
-                onClick={() => refetch()}
+                onClick={() => refetchOrders()}
                 className="px-3 py-2 border rounded"
-                disabled={isFetching}
+                disabled={ordersLoading}
               >
-                {isFetching ? "Loading..." : "Reload"}
+                {ordersLoading ? "Loading..." : "Reload"}
               </button>
             </div>
             {orders.length === 0 ? (

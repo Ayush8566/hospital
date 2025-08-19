@@ -14,6 +14,7 @@ const InvoiceItemSchema = new mongoose.Schema(
 
 const InvoiceSchema = new mongoose.Schema(
   {
+    // By design, encounter is set equal to patient _id at creation time per your request.
     encounter: { type: mongoose.Schema.Types.ObjectId, ref: "Encounter" },
     items: { type: [InvoiceItemSchema], default: [] },
     total: { type: Number, default: 0 },

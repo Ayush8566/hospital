@@ -6,19 +6,29 @@ import Topbar from "../../components/layout/Topbar";
 import { api } from "../../lib/api";
 
 export default function Invoices() {
-  const [encounter, setEncounter] = useState("");
   const qc = useQueryClient();
+
+  // Filter by patient (encounter == patient on backend). Accepts ID or MRN.
+  const [patientFilter, setPatientFilter] = useState("");
+
+  // Create form (patient required; encounter not needed)
+  const [patient, setPatient] = useState("");
+  const [items, setItems] = useState([
+    { description: "Consultation", qty: 1, unitPrice: 500 },
+  ]);
+  const [msg, setMsg] = useState("");
 
   const {
     data: invoices = [],
     isFetching,
     refetch,
   } = useQuery({
-    queryKey: ["invoices", encounter],
+    queryKey: ["invoices", patientFilter],
     queryFn: async () => {
       try {
+        // Backend list accepts ?encounter which can be patient _id OR MRN
         const res = await api.get("/billing", {
-          params: encounter ? { encounter } : {},
+          params: patientFilter ? { encounter: patientFilter } : {},
         });
         return Array.isArray(res.data) ? res.data : [];
       } catch {
@@ -31,30 +41,34 @@ export default function Invoices() {
 
   const create = useMutation({
     mutationFn: (payload) => api.post("/billing", payload),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ["invoices"] }),
+    onSuccess: async () => {
+      setMsg("Invoice created");
+      await qc.invalidateQueries({ queryKey: ["invoices"] });
+      // optional: reset first line item only
+      setItems([{ description: "Consultation", qty: 1, unitPrice: 500 }]);
+    },
+    onError: (e) => setMsg(e?.response?.data?.message || "Create failed"),
   });
-
-  const [items, setItems] = useState([
-    { description: "Consultation", qty: 1, unitPrice: 500 },
-  ]);
 
   const add = () =>
     setItems((s) => [...s, { description: "", qty: 1, unitPrice: 0 }]);
 
   const submit = (e) => {
     e.preventDefault();
-    if (!encounter) {
-      alert("Enter encounter ID");
+    setMsg("");
+    if (!patient) {
+      setMsg("Enter Patient (ID or MRN)");
       return;
     }
     if (
       !items.length ||
       items.some((i) => !i.description || i.qty <= 0 || i.unitPrice < 0)
     ) {
-      alert("Add at least one valid item");
+      setMsg("Add at least one valid item");
       return;
     }
-    create.mutate({ encounter, items });
+    // Backend will: resolve patient (ID or MRN) -> ObjectId, and set encounter = patientId
+    create.mutate({ patient, items });
   };
 
   return (
@@ -68,21 +82,23 @@ export default function Invoices() {
             className="bg-white rounded shadow p-4 space-y-3"
           >
             <div className="font-semibold">New Invoice</div>
+            {msg && (
+              <div
+                className={`text-sm ${
+                  msg.includes("created") ? "text-emerald-700" : "text-rose-600"
+                }`}
+              >
+                {msg}
+              </div>
+            )}
+
             <div className="flex gap-2">
               <input
-                value={encounter}
-                onChange={(e) => setEncounter(e.target.value)}
-                placeholder="Encounter ID"
+                value={patient}
+                onChange={(e) => setPatient(e.target.value)}
+                placeholder="Patient (Mongo _id or MRN, e.g., 'MRN P765867')"
                 className="border rounded p-2 w-full"
               />
-              <button
-                type="button"
-                className="px-3 py-2 border rounded"
-                onClick={() => refetch()}
-                disabled={isFetching}
-              >
-                {isFetching ? "Loading..." : "Reload"}
-              </button>
             </div>
 
             {items.map((it, i) => (
@@ -128,6 +144,7 @@ export default function Invoices() {
                 />
               </div>
             ))}
+
             <div className="flex gap-2">
               <button
                 type="button"
@@ -144,6 +161,22 @@ export default function Invoices() {
 
           <div className="bg-white rounded shadow p-4">
             <div className="font-semibold mb-2">Invoices</div>
+            <div className="flex items-center gap-2 mb-3">
+              <input
+                className="border rounded p-2 text-sm"
+                placeholder="Filter by Patient (ID or MRN)"
+                value={patientFilter}
+                onChange={(e) => setPatientFilter(e.target.value)}
+              />
+              <button
+                type="button"
+                onClick={() => refetch()}
+                className="px-3 py-2 border rounded"
+                disabled={isFetching}
+              >
+                {isFetching ? "Loading..." : "Reload"}
+              </button>
+            </div>
             <div className="divide-y">
               {(invoices || []).map((inv) => (
                 <div key={inv._id} className="p-3 flex justify-between">

@@ -23,6 +23,9 @@ import Items from "../pages/pharmacy/Items";
 import Dispense from "../pages/pharmacy/Dispense";
 import Analytics from "../pages/reports/Analytics";
 import Inbox from "../pages/notifications/Inbox";
+import Payments from "../pages/billing/Payments";
+
+// ...
 
 function Private({ children }) {
   const token = localStorage.getItem("token");
@@ -79,6 +82,14 @@ export default function RoutesApp() {
         element={
           <Private>
             <NewAppointment />
+          </Private>
+        }
+      />
+      <Route
+        path="/billing/payments"
+        element={
+          <Private>
+            <Payments />
           </Private>
         }
       />
