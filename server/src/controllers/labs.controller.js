@@ -1,5 +1,20 @@
-// server/src/controllers/lab.controller.js
+// server/src/controllers/labs.controller.js
+import mongoose from "mongoose";
 import { LabTest, LabOrder } from "../models/LabTest.js";
+import Patient from "../models/Patient.js";
+
+// Helpers
+const isObjectId = (v) => mongoose.Types.ObjectId.isValid(String(v || ""));
+
+async function resolvePatientId(input) {
+  const val = String(input || "").trim();
+  if (!val) return null;
+  if (isObjectId(val)) return val; // already an ObjectId
+  const mrn = val.replace(/^MRN\s*/i, "").trim(); // strip "MRN " if present
+  if (!mrn) return null;
+  const p = await Patient.findOne({ mrn });
+  return p?._id || null;
+}
 
 /**
  * GET /api/labs/tests (catalog)
@@ -34,7 +49,7 @@ export const createTest = async (req, res) => {
 
 /**
  * POST /api/labs/orders
- * Body: { encounter, orderedBy, tests: [<LabTestId>,...] }
+ * Body: { encounter (patient _id OR MRN), orderedBy, tests: [<LabTestId>...] }
  */
 export const order = async (req, res) => {
   try {
@@ -52,14 +67,27 @@ export const order = async (req, res) => {
         .json({ message: "encounter, orderedBy and tests[] are required" });
     }
 
-    // Normalize tests: [id] -> [{ test: id }]
-    tests = tests.map((t) => ({ test: t }));
+    const patientId = await resolvePatientId(encounter);
+    if (!patientId) {
+      return res
+        .status(400)
+        .json({ message: "Patient not found (invalid ID/MRN)" });
+    }
 
-    const created = await LabOrder.create({ encounter, orderedBy, tests });
-    const populated = await created
+    // Normalize: [id] -> [{ test: id }]
+    const items = tests.map((t) => ({ test: t }));
+
+    const created = await LabOrder.create({
+      encounter: patientId,
+      orderedBy,
+      tests: items,
+    });
+
+    // Safe populate via re‑query
+    const populated = await LabOrder.findById(created._id)
       .populate("tests.test", "name code")
       .populate("orderedBy", "name department")
-      .populate("encounter", "patient status");
+      .populate("encounter", "_id");
 
     return res.status(201).json(populated);
   } catch (e) {
@@ -69,16 +97,22 @@ export const order = async (req, res) => {
 };
 
 /**
- * GET /api/labs/orders?encounter=<id>
+ * GET /api/labs/orders?encounter=<patientIdOrMRN>
  */
 export const listOrders = async (req, res) => {
   try {
     const { encounter } = req.query || {};
-    const filter = encounter ? { encounter } : {};
-    const items = await LabOrder.find(filter)
+    let q = {};
+    if (encounter) {
+      const pid = await resolvePatientId(encounter);
+      if (!pid) return res.json([]); // if cannot resolve MRN/ID
+      q = { encounter: pid };
+    }
+
+    const items = await LabOrder.find(q)
       .populate("tests.test", "name code")
       .populate("orderedBy", "name department")
-      .populate("encounter", "patient status")
+      .populate("encounter", "_id")
       .sort({ createdAt: -1 });
 
     return res.json(items);

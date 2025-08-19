@@ -41,7 +41,7 @@ export default function RadiologyOrders() {
     [studiesRaw]
   );
 
-  // Orders list (filtered by patient/MRN optionally)
+  // Orders list
   const {
     data: orders = [],
     isFetching: ordersLoading,
@@ -60,7 +60,7 @@ export default function RadiologyOrders() {
     retry: false,
   });
 
-  // Doctors dropdown (normalize to array)
+  // Doctors
   const { data: doctorsRaw, isLoading: doctorsLoading } = useQuery({
     queryKey: ["users:doctors", docQuery, docPage],
     queryFn: async () => {
@@ -83,7 +83,7 @@ export default function RadiologyOrders() {
     if (!doctorId && doctors.length > 0) setDoctorId(doctors[0]._id);
   }, [doctors, doctorId]);
 
-  // Seed studies if empty (helper)
+  // Seed studies if empty
   const seedStudies = useMutation({
     mutationFn: async () => {
       const seeds = [
@@ -123,7 +123,6 @@ export default function RadiologyOrders() {
   }, [msg]);
 
   const canCreate = Boolean(encounter && doctorId && studyId);
-
   const submit = () => {
     setMsg("");
     if (!canCreate) {
@@ -131,152 +130,190 @@ export default function RadiologyOrders() {
       return;
     }
     createMut.mutate({
-      encounter, // ID or MRN; backend resolves to patientId
+      encounter,
       orderedBy: doctorId,
-      studies: [studyId], // backend wraps to [{study}]
+      studies: [studyId],
       scheduledAt: scheduledAt || undefined,
     });
   };
 
   const debugInfo = `Studies: ${studies.length} • Doctors: ${doctors.length}`;
 
+  // Color-tuned, screenshot-matching UI tokens (Tailwind)
+  const bgPage = "min-h-screen bg-[#f3f7ff]"; // very light blue page background
+  const container = "max-w-6xl mx-auto px-4 md:px-6 py-6 md:py-8 space-y-6";
+  const heading = "text-[26px] md:text-[28px] font-bold text-slate-800";
+  const sub = "text-sm text-slate-500";
+  const card = "bg-white rounded-2xl shadow-sm ring-1 ring-slate-100";
+  const cardPad = "p-4 md:p-6";
+  const input =
+    "border border-slate-200 rounded-full px-4 py-2.5 text-sm bg-white placeholder:text-slate-400 text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/20 focus:border-[#1d4ed8]";
+  const select =
+    "border border-slate-200 rounded-full px-4 py-2.5 text-sm bg-white text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#1d4ed8]/20 focus:border-[#1d4ed8]";
+  const primary =
+    "inline-flex items-center justify-center rounded-full bg-[#2563eb] text-white px-5 py-2.5 text-sm font-medium shadow hover:bg-[#1d4ed8] transition";
+  const ghost =
+    "inline-flex items-center justify-center rounded-full border border-slate-200 text-slate-700 px-4 py-2.5 text-sm bg-white hover:bg-slate-50 transition";
+
   return (
     <div className="md:flex">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <div className="p-4 space-y-4 max-w-6xl">
-          <div className="text-xl font-semibold">Radiology Orders</div>
-          <div className="text-xs text-slate-500">{debugInfo}</div>
-          {msg && (
-            <div
-              className={`text-sm ${
-                msg.includes("created") ? "text-emerald-700" : "text-rose-600"
-              }`}
-            >
-              {msg}
+
+        <div className={bgPage}>
+          <div className={container}>
+            {/* Header */}
+            <div className="flex items-center justify-between">
+              <div className="space-y-1">
+                <h1 className={heading}>Radiology Orders</h1>
+                <p className={sub}>{debugInfo}</p>
+              </div>
             </div>
-          )}
 
-          <div className="bg-white rounded shadow p-4 space-y-3">
-            <div className="font-semibold">Create Order</div>
-            <div className="grid md:grid-cols-7 gap-3">
-              <input
-                className="border rounded p-2"
-                placeholder="Patient (ID or MRN, e.g., 'MRN P765867')"
-                value={encounter}
-                onChange={(e) => setEncounter(e.target.value)}
-              />
+            {/* Create Order */}
+            <div className={`${card} ${cardPad}`}>
+              <div className="font-semibold text-slate-700 mb-4">
+                Create Order
+              </div>
 
-              <input
-                className="border rounded p-2"
-                placeholder="Search doctor"
-                value={docQuery}
-                onChange={(e) => {
-                  setDocQuery(e.target.value);
-                  setDocPage(1);
-                }}
-              />
+              <div className="grid gap-3 md:grid-cols-7">
+                <input
+                  className={input}
+                  placeholder="Patient (ID or MRN, e.g., 'MRN P765867')"
+                  value={encounter}
+                  onChange={(e) => setEncounter(e.target.value)}
+                />
 
-              <select
-                className="border rounded p-2"
-                value={doctorId}
-                onChange={(e) => setDoctorId(e.target.value)}
-                disabled={doctorsLoading}
-              >
-                <option value="">
-                  {doctorsLoading ? "Loading..." : "Select Doctor"}
-                </option>
-                {doctors.map((d) => (
-                  <option key={d._id} value={d._id}>
-                    {d.name} {d.department ? `• ${d.department}` : ""} (
-                    {d.email})
-                  </option>
-                ))}
-              </select>
+                <input
+                  className={input}
+                  placeholder="Search doctor"
+                  value={docQuery}
+                  onChange={(e) => {
+                    setDocQuery(e.target.value);
+                    setDocPage(1);
+                  }}
+                />
 
-              <select
-                className="border rounded p-2"
-                value={studyId}
-                onChange={(e) => setStudyId(e.target.value)}
-                disabled={studiesLoading}
-              >
-                <option value="">
-                  {studiesLoading ? "Loading..." : "Select Study"}
-                </option>
-                {studies.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name} • {s.code}
-                  </option>
-                ))}
-              </select>
-
-              <input
-                className="border rounded p-2"
-                type="datetime-local"
-                value={scheduledAt}
-                onChange={(e) => setScheduledAt(e.target.value)}
-              />
-
-              <button
-                className="px-3 py-2 border rounded disabled:opacity-50"
-                disabled={!canCreate || createMut.isLoading}
-                onClick={submit}
-              >
-                {createMut.isLoading ? "Creating..." : "Create"}
-              </button>
-
-              {Array.isArray(studies) && studies.length === 0 && (
-                <button
-                  type="button"
-                  className="px-3 py-2 border rounded"
-                  onClick={() => seedStudies.mutate()}
-                  disabled={seedStudies.isLoading}
+                <select
+                  className={select}
+                  value={doctorId}
+                  onChange={(e) => setDoctorId(e.target.value)}
+                  disabled={doctorsLoading}
                 >
-                  {seedStudies.isLoading ? "Seeding..." : "Seed Studies"}
+                  <option value="">
+                    {doctorsLoading ? "Loading..." : "Select Doctor"}
+                  </option>
+                  {doctors.map((d) => (
+                    <option key={d._id} value={d._id}>
+                      {d.name} {d.department ? `• ${d.department}` : ""} (
+                      {d.email})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  className={select}
+                  value={studyId}
+                  onChange={(e) => setStudyId(e.target.value)}
+                  disabled={studiesLoading}
+                >
+                  <option value="">
+                    {studiesLoading ? "Loading..." : "Select Study"}
+                  </option>
+                  {studies.map((s) => (
+                    <option key={s._id} value={s._id}>
+                      {s.name} • {s.code}
+                    </option>
+                  ))}
+                </select>
+
+                <input
+                  className={input}
+                  type="datetime-local"
+                  value={scheduledAt}
+                  onChange={(e) => setScheduledAt(e.target.value)}
+                />
+
+                <button
+                  className={primary + " disabled:opacity-50"}
+                  disabled={!canCreate || createMut.isLoading}
+                  onClick={submit}
+                >
+                  {createMut.isLoading ? "Creating..." : "Create"}
                 </button>
+
+                {Array.isArray(studies) && studies.length === 0 && (
+                  <button
+                    type="button"
+                    className={ghost}
+                    onClick={() => seedStudies.mutate()}
+                    disabled={seedStudies.isLoading}
+                  >
+                    {seedStudies.isLoading ? "Seeding..." : "Seed Studies"}
+                  </button>
+                )}
+              </div>
+
+              {msg && (
+                <div
+                  className={`mt-3 text-sm ${
+                    msg.includes("created")
+                      ? "text-emerald-700"
+                      : "text-rose-600"
+                  }`}
+                >
+                  {msg}
+                </div>
               )}
             </div>
-          </div>
 
-          <div className="bg-white rounded shadow">
-            <div className="p-4 flex items-center justify-between">
-              <div className="font-semibold">Recent Orders</div>
-              <button
-                onClick={() => refetchOrders()}
-                className="px-3 py-2 border rounded"
-                disabled={ordersLoading}
-              >
-                {ordersLoading ? "Loading..." : "Reload"}
-              </button>
+            {/* Recent Orders */}
+            <div className={card}>
+              <div className="flex items-center justify-between p-4 md:p-6">
+                <div className="font-semibold text-slate-700">
+                  Recent Orders
+                </div>
+                <button
+                  onClick={() => refetchOrders()}
+                  className={ghost}
+                  disabled={ordersLoading}
+                >
+                  {ordersLoading ? "Loading..." : "Reload"}
+                </button>
+              </div>
+
+              {orders.length === 0 ? (
+                <div className="px-4 pb-6 md:px-6 text-slate-500 text-sm">
+                  No radiology orders found.
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {orders.map((o) => (
+                    <div
+                      key={o._id}
+                      className="p-4 md:p-6 hover:bg-slate-50/60"
+                    >
+                      <div className="font-medium text-slate-800">
+                        {(o.studies || [])
+                          .map((x) => x?.study?.name || x?.study?.code || "-")
+                          .join(", ")}{" "}
+                        • {o.studies?.[0]?.status || "ordered"}
+                      </div>
+                      <div className="text-xs text-slate-500 mt-1">
+                        Encounter: {o.encounter?._id || "-"} • By:{" "}
+                        {o.orderedBy?.name || "-"}
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {o.createdAt
+                          ? new Date(o.createdAt).toLocaleString()
+                          : ""}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
-            {orders.length === 0 ? (
-              <div className="p-4 text-slate-500">
-                No radiology orders found.
-              </div>
-            ) : (
-              <div className="divide-y">
-                {orders.map((o) => (
-                  <div key={o._id} className="p-4">
-                    <div className="font-medium">
-                      {(o.studies || [])
-                        .map((x) => x?.study?.name || x?.study?.code || "-")
-                        .join(", ")}{" "}
-                      • {o.studies?.[0]?.status || "ordered"}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      Encounter: {o.encounter?._id || "-"} • By:{" "}
-                      {o.orderedBy?.name || "-"}
-                    </div>
-                    <div className="text-xs text-slate-500">
-                      {o.createdAt
-                        ? new Date(o.createdAt).toLocaleString()
-                        : ""}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
           </div>
         </div>
       </main>

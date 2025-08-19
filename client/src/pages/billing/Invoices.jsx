@@ -1,4 +1,3 @@
-// client/src/pages/billing/Invoices.jsx
 import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Sidebar from "../../components/layout/Sidebar";
@@ -8,10 +7,7 @@ import { api } from "../../lib/api";
 export default function Invoices() {
   const qc = useQueryClient();
 
-  // Filter by patient (encounter == patient on backend). Accepts ID or MRN.
   const [patientFilter, setPatientFilter] = useState("");
-
-  // Create form (patient required; encounter not needed)
   const [patient, setPatient] = useState("");
   const [items, setItems] = useState([
     { description: "Consultation", qty: 1, unitPrice: 500 },
@@ -26,7 +22,6 @@ export default function Invoices() {
     queryKey: ["invoices", patientFilter],
     queryFn: async () => {
       try {
-        // Backend list accepts ?encounter which can be patient _id OR MRN
         const res = await api.get("/billing", {
           params: patientFilter ? { encounter: patientFilter } : {},
         });
@@ -35,162 +30,182 @@ export default function Invoices() {
         return [];
       }
     },
-    staleTime: 10_000,
+    staleTime: 10000,
     retry: false,
   });
 
-  const create = useMutation({
+  const createMutation = useMutation({
     mutationFn: (payload) => api.post("/billing", payload),
-    onSuccess: async () => {
+    onSuccess: () => {
       setMsg("Invoice created");
-      await qc.invalidateQueries({ queryKey: ["invoices"] });
-      // optional: reset first line item only
+      qc.invalidateQueries(["invoices"]);
       setItems([{ description: "Consultation", qty: 1, unitPrice: 500 }]);
+      setPatient("");
     },
     onError: (e) => setMsg(e?.response?.data?.message || "Create failed"),
   });
 
-  const add = () =>
-    setItems((s) => [...s, { description: "", qty: 1, unitPrice: 0 }]);
+  const addItem = () =>
+    setItems((prev) => [...prev, { description: "", qty: 1, unitPrice: 0 }]);
 
-  const submit = (e) => {
+  const handleSubmit = (e) => {
     e.preventDefault();
     setMsg("");
     if (!patient) {
-      setMsg("Enter Patient (ID or MRN)");
+      setMsg("Enter Patient ID or MRN");
       return;
     }
     if (
-      !items.length ||
+      items.length === 0 ||
       items.some((i) => !i.description || i.qty <= 0 || i.unitPrice < 0)
     ) {
       setMsg("Add at least one valid item");
       return;
     }
-    // Backend will: resolve patient (ID or MRN) -> ObjectId, and set encounter = patientId
-    create.mutate({ patient, items });
+    createMutation.mutate({ patient, items });
   };
 
   return (
-    <div className="md:flex">
+    <div className="md:flex min-h-screen bg-gradient-to-br from-blue-50 to-blue-200">
       <Sidebar />
       <main className="flex-1">
         <Topbar />
-        <div className="p-4 grid md:grid-cols-2 gap-4">
+        <div className="max-w-6xl mx-auto p-6 space-y-6">
+          {/* Invoice Form */}
           <form
-            onSubmit={submit}
-            className="bg-white rounded shadow p-4 space-y-3"
+            onSubmit={handleSubmit}
+            className="bg-white rounded-xl shadow-lg p-6 space-y-6"
           >
-            <div className="font-semibold">New Invoice</div>
+            <h2 className="text-2xl font-bold text-blue-700">
+              Create New Invoice
+            </h2>
+
             {msg && (
               <div
-                className={`text-sm ${
-                  msg.includes("created") ? "text-emerald-700" : "text-rose-600"
+                className={`text-center text-sm ${
+                  msg.includes("created") ? "text-green-600" : "text-red-600"
                 }`}
               >
                 {msg}
               </div>
             )}
 
-            <div className="flex gap-2">
-              <input
-                value={patient}
-                onChange={(e) => setPatient(e.target.value)}
-                placeholder="Patient (Mongo _id or MRN, e.g., 'MRN P765867')"
-                className="border rounded p-2 w-full"
-              />
-            </div>
+            <input
+              type="text"
+              placeholder="Patient ID or MRN"
+              value={patient}
+              onChange={(e) => setPatient(e.target.value)}
+              className="w-full border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
+              spellCheck={false}
+            />
 
-            {items.map((it, i) => (
-              <div key={i} className="grid grid-cols-6 gap-2">
+            {/* Invoice Items List */}
+            {items.map((item, idx) => (
+              <div key={idx} className="grid grid-cols-6 gap-3 items-center">
                 <input
-                  className="col-span-3 border p-2 rounded"
-                  value={it.description}
-                  onChange={(e) =>
-                    setItems((xs) =>
-                      xs.map((x, ix) =>
-                        ix === i ? { ...x, description: e.target.value } : x
-                      )
-                    )
-                  }
+                  type="text"
                   placeholder="Description"
+                  value={item.description}
+                  onChange={(e) => {
+                    const value = e.target.value;
+                    setItems((prev) =>
+                      prev.map((i, iIdx) =>
+                        iIdx === idx ? { ...i, description: value } : i
+                      )
+                    );
+                  }}
+                  className="col-span-3 border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                  spellCheck={false}
                 />
                 <input
-                  className="col-span-1 border p-2 rounded"
-                  value={it.qty}
-                  onChange={(e) =>
-                    setItems((xs) =>
-                      xs.map((x, ix) =>
-                        ix === i ? { ...x, qty: +e.target.value } : x
-                      )
-                    )
-                  }
                   type="number"
                   min={1}
+                  value={item.qty}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    setItems((prev) =>
+                      prev.map((i, iIdx) =>
+                        iIdx === idx ? { ...i, qty: value } : i
+                      )
+                    );
+                  }}
+                  className="col-span-1 border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
                 />
                 <input
-                  className="col-span-2 border p-2 rounded"
-                  value={it.unitPrice}
-                  onChange={(e) =>
-                    setItems((xs) =>
-                      xs.map((x, ix) =>
-                        ix === i ? { ...x, unitPrice: +e.target.value } : x
-                      )
-                    )
-                  }
                   type="number"
                   min={0}
-                  step="0.01"
+                  step={0.01}
+                  value={item.unitPrice}
+                  onChange={(e) => {
+                    const value = Number(e.target.value);
+                    setItems((prev) =>
+                      prev.map((i, iIdx) =>
+                        iIdx === idx ? { ...i, unitPrice: value } : i
+                      )
+                    );
+                  }}
+                  className="col-span-2 border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-400"
                 />
               </div>
             ))}
 
-            <div className="flex gap-2">
+            <div className="flex gap-3">
               <button
                 type="button"
-                onClick={add}
-                className="px-3 py-2 border rounded"
+                onClick={addItem}
+                className="px-4 py-2 bg-gray-100 border border-gray-300 rounded-lg hover:bg-gray-200 transition"
               >
                 Add Item
               </button>
-              <button className="px-3 py-2 bg-blue-600 text-white rounded">
-                Create Invoice
+
+              <button
+                type="submit"
+                disabled={createMutation.isLoading}
+                className="px-6 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition disabled:opacity-50"
+              >
+                {createMutation.isLoading ? "Creating..." : "Create Invoice"}
               </button>
             </div>
           </form>
 
-          <div className="bg-white rounded shadow p-4">
-            <div className="font-semibold mb-2">Invoices</div>
-            <div className="flex items-center gap-2 mb-3">
-              <input
-                className="border rounded p-2 text-sm"
-                placeholder="Filter by Patient (ID or MRN)"
-                value={patientFilter}
-                onChange={(e) => setPatientFilter(e.target.value)}
-              />
-              <button
-                type="button"
-                onClick={() => refetch()}
-                className="px-3 py-2 border rounded"
-                disabled={isFetching}
-              >
-                {isFetching ? "Loading..." : "Reload"}
-              </button>
+          {/* Invoices List */}
+          <section className="bg-white rounded-xl shadow-lg p-6">
+            <div className="flex justify-between items-center mb-4">
+              <h2 className="text-2xl font-bold text-blue-700">Invoices</h2>
+
+              <div className="flex gap-3">
+                <input
+                  type="text"
+                  placeholder="Filter by Patient ID or MRN"
+                  value={patientFilter}
+                  onChange={(e) => setPatientFilter(e.target.value)}
+                  className="border border-gray-300 rounded-lg p-2 focus:outline-none focus:ring-2 focus:ring-blue-400"
+                />
+                <button
+                  onClick={() => refetch()}
+                  disabled={isFetching}
+                  className="px-4 py-2 border border-gray-300 rounded-lg hover:bg-gray-100 transition disabled:opacity-50"
+                >
+                  {isFetching ? "Loading..." : "Reload"}
+                </button>
+              </div>
             </div>
-            <div className="divide-y">
-              {(invoices || []).map((inv) => (
-                <div key={inv._id} className="p-3 flex justify-between">
-                  <div>{inv._id}</div>
-                  <div className="text-slate-600">
-                    {inv.status} • ₹{Number(inv.total || 0).toFixed(2)}
+
+            {invoices.length === 0 ? (
+              <p className="text-center text-gray-500">No invoices found.</p>
+            ) : (
+              <div className="divide-y">
+                {invoices.map((inv) => (
+                  <div key={inv._id} className="flex justify-between py-3 px-4">
+                    <div className="break-all">{inv._id}</div>
+                    <div className="text-gray-600">
+                      {inv.status} • ₹{Number(inv.total || 0).toFixed(2)}
+                    </div>
                   </div>
-                </div>
-              ))}
-              {(!invoices || invoices.length === 0) && (
-                <div className="p-3 text-slate-500">No invoices found.</div>
-              )}
-            </div>
-          </div>
+                ))}
+              </div>
+            )}
+          </section>
         </div>
       </main>
     </div>

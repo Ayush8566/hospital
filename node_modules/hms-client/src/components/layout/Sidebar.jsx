@@ -6,7 +6,7 @@ export default function Sidebar() {
     }`;
   return (
     <aside className="hidden md:flex flex-col w-64 bg-slate-900 text-white min-h-screen sticky top-0">
-      <div className="px-4 py-4 text-xl font-semibold">MediStack</div>
+      <div className="px-4 py-4 text-xl font-semibold">Essence Care</div>
       <nav className="px-2 space-y-1">
         <NavLink className={link} to="/">
           Dashboard
